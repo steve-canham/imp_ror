@@ -71,7 +71,14 @@ cargo run -- -a -f "v2.2-2026-01-29-ror-data". (The final '.json' on the file na
     - summarising statistics of the data set and storing those in 'smm' schema tables.
     - generating a text file presenting the summary data from the imported version, in a series of tables.
 - For more information on the ror, ppr and smm tables please see the doc '4_Database Schemas.md'.
-- Successive use of the -a command will overwrite the data in the src and ppr schema tables, with data from whatever is the most recently imported version. The summary smm schema data for each version is, however, stored permanently.
+- An -e flag can be used in place of the -a flag, for 'enhanced' processing.  
+e.g. **cargo run -- -e -f "v2.12-2026-08-25-ror-data"**
+This will do the same as -a, but also attempt to standardise apostrophes, and assign language codes to as many names as possible. N.B. This feature is in development.
+- An -s flag can be used in place of the -a or -e flag, for additional 'simplify commercial' processing.  
+e.g. **cargo run -- -s -f "v2.12-2026-08-25-ror-data"**
+This will do the same as -e, but will also try to simplify multi-site commercial organisations, removing country specific suffixes and turning them into multiple locations of a single entity, rather than distinct organisations. N.B. This process is NOT YET IMPLEMENTED. It is designed to support particular use cases where the key requirement is the identification of a commercial entity rather than a specific national subsidiary of that entity.
+- Successive use of the -a or -e (or -s) command will overwrite the data in the src and ppr schema tables, with data from whatever is the most recently imported version.
+- The summary smm schema data for each version is, however, stored permanently.
 - *cargo run -- -x* will generate a set of 7 csv files with the summary data linked to the current (most recently imported) version. Specifying a different version is also possible as long as it has been previously imported and summarised.
 - *cargo run -- -y* will generate a set of 7 csv files with the summary data from all the versions imported to that point.
   

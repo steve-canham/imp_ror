@@ -55,7 +55,11 @@ all follow the required pattern. The first and last are the forms of the name su
 
 ***-a***&nbsp;&nbsp;&nbsp;&nbsp;[or --all]. Run all import processes for a particular ROR data version, store both the source ROR data and a lightly transformed post-processing version of that data, and generate summary data records and a textual summary. The source file, data version and data date must be specified, but the latter two can usually be derived from the first.
 
-***-w***&nbsp;&nbsp;&nbsp;&nbsp;[or --inc_wd]. **Must be used as an additional flag to the -a flag.** Run all import processes for a particular ROR data version and generate summary data and a textual summary, but include withdrawn organisations within the dataset, overriding the default behaviour, which is to exclude them. The source file, data version and data date must be specified, but the latter two can usually be derived from the first.
+***-e***&nbsp;&nbsp;&nbsp;&nbsp;[or --enhanced]. Run all import processes for a particular ROR data version, store both the source ROR data and a  transformed post-processing version of that data, where - so far as possible - all names have language codes and all single and double apostrophes are standardised. Also generate summary data records and a textual summary. The source file, data version and data date must be specified, but the latter two can usually be derived from the first.
+
+***-s***&nbsp;&nbsp;&nbsp;&nbsp;[or --simplify-commercial]. This will do the same as -e, but will also try to simplify multi-site commercial organisations, removing country specific suffixes and turning them into multiple locations of a single entity, rather than distinct organisations. N.B. This process is NOT YET IMPLEMENTED. It is designed to support particular use cases where the key requirement is the identification of a commercial entity rather than a specific national subsidiary of that entity.
+
+***-w***&nbsp;&nbsp;&nbsp;&nbsp;[or --inc_wd]. **Must be used as an additional flag to the -a, -e or -s flag.** Run all import processes for a particular ROR data version and generate summary data and a textual summary, but include withdrawn organisations within the dataset, overriding the default behaviour, which is to exclude them. The source file, data version and data date must be specified, but the latter two can usually be derived from the first.
 
 #### Related to export
 

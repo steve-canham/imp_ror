@@ -3,7 +3,6 @@ use log::info;
 use crate::AppError;
 
 pub async fn assign_lang(names: Vec<&str>, lang_code: &str, countries: &str, pool: &Pool<Postgres>) -> Result<u64, AppError> {
-
     let name_crit = if names == vec!["the rest"] {
         "".to_string()
     }
@@ -91,20 +90,11 @@ pub async fn assign_lang_using_acronym(names: Vec<&str>, lang_code: &str, countr
         let comparison = format!(" {}{comparator}", if i > 0 {"or "} else {""});
         word_list += comparison.as_str();
     }
-
-    let sql = if countries == "" {
-        format!(r#"update rec.names
-                set der_lang = '{lang_code}'
-                where der_lang is null 
-                and ({word_list});"#)
-    } 
-    else {
-        format!(r#"update rec.names
+    let sql = format!(r#"update rec.names
                 set der_lang = '{lang_code}'
                 where der_lang is null 
                 and country_code in ({countries})
-                and ({word_list});"#)
-    };
+                and ({word_list});"#);
     
     let res = sqlx::raw_sql(&sql).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql))?;
@@ -268,7 +258,7 @@ pub async fn update_turkish_names(pool: &Pool<Postgres>) -> Result<(), AppError>
     records_affected += assign_lang_using_acronym(vec!["FIBA", "BAU", "BIST", "TÜRKPATENT", "ALATA"], 
         "bd", "'TR'", pool).await?;
 
-
+    
     
     records_affected += assign_lang(vec!["university", "hospital", "college", "ministry", "association", 
         "municipality", "institute", " and ", " of ", " for "],"en", "'TR'", pool).await?;
@@ -293,8 +283,6 @@ pub async fn update_turkish_names(pool: &Pool<Postgres>) -> Result<(), AppError>
 
 /*
  
- en --- "university", "hospital", "college", "ministry", "association", "municipality", "institute", " and ", " of ", " for "
-  
- eskişehir  - just a place
+ eskişehir  - just a place?
 
  */

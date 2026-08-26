@@ -333,8 +333,8 @@ pub async fn update_hospital_names_1(pool: &Pool<Postgres>) -> Result<(), AppErr
     records_affected += assign_lang(vec!["bolnica"], "hr", "'HR'", pool).await?; 
     records_affected += assign_lang(vec!["bolnica"], "bs", "'BA'", pool).await?; 
     records_affected += assign_lang(vec!["bolnišnica"], "sl", "'SL'", pool).await?; 
-    records_affected += assign_lang(vec!["hospitalarius"], "la", "", pool).await?;
     
+    records_affected += assign_lang(vec!["hospitalarius"], "la", "", pool).await?;
     records_affected += assign_lang(vec!["^hospital of ", "university hospital", "general hospital", "childrens hospital", "maternity hospital", "womens hospital", "dental hospital", "eye hospital"], 
     "en", "", pool).await?;
         
@@ -379,16 +379,16 @@ pub async fn update_hospital_names_2(pool: &Pool<Postgres>) -> Result<(), AppErr
     records_affected += assign_lang(vec!["^hospital"], "ms", "'MY', 'SG'", pool).await?;
     records_affected += assign_lang(vec!["hospital ya ", "hospitali"], "sw", "", pool).await?;
     records_affected += assign_lang(vec!["hospital geniko"], "el", "'GR'", pool).await?;
-
-    // All the rest of the 'hospital's default to english
-    
-    records_affected += assign_lang(vec!["hospital"], "en", "", pool).await?;
-   
+  
     records_affected += assign_lang(vec!["hospitaal"], "nl", "'NL', 'BE'", pool).await?; 
     records_affected += assign_lang(vec!["hospitaal"], "af", "'ZA'", pool).await?; 
     records_affected += assign_lang(vec!["spitalor"], "sq", "'AL'", pool).await?; 
     records_affected += assign_lang(vec!["spitalul"], "ro", "'RO'", pool).await?;
     records_affected += assign_lang(vec!["^spital", " spital"], "de", "'DE', 'CH', 'AT'", pool).await?;
+
+    // All the rest of the 'hospital's default to english
+    
+    records_affected += assign_lang(vec!["hospital"], "en", "", pool).await?;
     
     info!("{} additional language codes added to hospital names", records_affected);
     
