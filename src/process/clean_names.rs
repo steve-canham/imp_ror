@@ -686,14 +686,16 @@ pub async fn swap_double_quotes(quotes: &str, pool: &Pool<Postgres>) -> Result<u
        set display_name = replace(display_name, '“', '{lh_dq}')
         where display_name like '%“%'"#);
 
-    sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+    sqlx::query(AssertSqlSafe(sql.clone()))
+        .execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql))?;
 
     let sql  = format!(r#"update rec.names
        set display_name = replace(display_name, '”', '{rh_dq}')
         where display_name like '%”%'"#);
 
-    let r = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+    let r = sqlx::query(AssertSqlSafe(sql.clone()))
+        .execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     
     Ok(r)

@@ -157,7 +157,7 @@ num_ext_ids:i64, num_links: i64, num_rels: i64, pool: &Pool<Postgres>) ->  Resul
 
 async fn get_funder_cotypes(vcode: &str, inc_wd: bool, num_funders:i64, num_denom: i64, pool: &Pool<Postgres>) -> Result<Vec<TypeRow>, AppError> {
 
-    let sql =  format!(r#"drop table if exists ppr.temp_funder_types;
+    let sql =  r#"drop table if exists ppr.temp_funder_types;
         create table ppr.temp_funder_types (
           	 org_type         int,
           	 org_type_count   bigint
@@ -192,9 +192,9 @@ async fn get_funder_cotypes(vcode: &str, inc_wd: bool, num_funders:i64, num_deno
     				where t.org_type <> 600) g
     		 on f.id = g.id2)
     	where other_type is null) n
-        where org_type is null;"#);
+        where org_type is null;"#;
 
-    sqlx::raw_sql(AssertSqlSafe(sql.clone()))
+    sqlx::raw_sql(sql)
             .execute(pool).await
             .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
@@ -427,7 +427,7 @@ pub async fn store_types_with_lang_code(vcode: &str, inc_wd: bool, org_rows: &Ve
 
         // Get the data on the names linked to these organisations
 
-        let lc_sql = format!(r#"r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+        let lc_sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
                 name_type as ntype_id,
                 case name_type
                     when 5 then 'label'

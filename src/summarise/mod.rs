@@ -63,7 +63,8 @@ pub async fn store_summary_data (params: &InitParams, pool: &Pool<Postgres>) -> 
                       num_active, num_inactive, num_withdrawn, num_denom, num_names,
                       num_types, num_links, num_ext_ids, num_rels, num_locations, num_domains)
                       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)"#;
-    sqlx::query(sql).bind(&vcode).bind(inc_wd).bind(vdate).bind(vdays)
+    sqlx::query(sql)
+        .bind(&vcode).bind(inc_wd).bind(vdate).bind(vdays)
         .bind(num_recs).bind(num_active).bind(num_inactive).bind(num_withdrawn).bind(num_denom)
         .bind(num_names).bind(num_types).bind(num_links)
         .bind(num_ext_ids).bind(num_rels).bind(num_locations).bind(num_domains)

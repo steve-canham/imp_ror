@@ -6,7 +6,7 @@ use crate::{setup::InitParams, sql::create_src_tables};
 use log::info;
 use std::path::PathBuf;
 use std::fs;
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use crate::AppError;
 use chrono::NaiveDate;
 
@@ -145,11 +145,10 @@ pub async fn summarise_import(pool : &Pool<Postgres>) -> Result<(), AppError>
 
 pub async fn write_record_num (table_name: &str, pool: &Pool<Postgres>) -> Result<(), AppError> {
 
-    let sql = "SELECT COUNT(*) FROM src.$1";
-    let res: i64 = sqlx::query_scalar(sql)
-        .bind(table_name)
+    let sql = format!("SELECT COUNT(*) FROM src.{table_name}");
+    let res: i64 = sqlx::query_scalar(AssertSqlSafe(sql.clone()))
         .fetch_one(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
+        .map_err(|e| AppError::SqlxError(e, sql))?;
     info!("Total records in src.{table_name}: {res}");
     Ok(())
 }

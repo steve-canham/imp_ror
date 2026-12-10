@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres, AssertSqlSafe};
+use sqlx::{Pool, Postgres};
 use std::{collections::HashMap, path::PathBuf};
 use crate::AppError;
 use chrono::{DateTime, Local};
@@ -34,12 +34,14 @@ pub async fn generate_text(output_folder : &PathBuf, vcode: &String,
     Ok(())
 }
 
-async fn collect_singleton_values(vcode: &String, inc_withdrawn: bool, pool: &Pool<Postgres>) -> Result<HashMap<String, Singleton>, AppError> {
+async fn collect_singleton_values(vcode: &String, inc_wd: bool, pool: &Pool<Postgres>) -> Result<HashMap<String, Singleton>, AppError> {
 
     let mut sstructs = HashMap::new();
-    let sql = format!(r#"SELECT name, description, number, pc from smm.singletons 
-              WHERE vcode = '{vcode}' and inc_wd = {inc_withdrawn};"#);
-    let srows: Vec<SingletonRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
+    let sql = r#"SELECT name, description, number, pc from smm.singletons 
+              WHERE vcode = $1 and inc_wd = $2;"#;
+    let srows: Vec<SingletonRow> = sqlx::query_as(sql)
+        .bind(vcode).bind(inc_wd)
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     
     for r in srows { 
@@ -54,7 +56,7 @@ async fn collect_singleton_values(vcode: &String, inc_withdrawn: bool, pool: &Po
 }
 
 async fn write_header(output_file_path: &PathBuf, vcode: &String, 
-                      inc_withdrawn: bool, pool: &Pool<Postgres>) -> Result<VSummary, AppError> {
+         inc_wd: bool, pool: &Pool<Postgres>) -> Result<VSummary, AppError> {
     
     // Get import date from the ror table, other summary details from the smm.version_summaries table
 
@@ -62,9 +64,11 @@ async fn write_header(output_file_path: &PathBuf, vcode: &String,
     let import_dt: DateTime<Local> = sqlx::query_scalar(sql).fetch_one(pool).await 
            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
-    let sql = format!(r#"SELECT * from smm.version_summaries 
-                      WHERE vcode = '{vcode}' and inc_wd = {inc_withdrawn};"#);
-    let summ: VSummary = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_one(pool).await
+    let sql = r#"SELECT * from smm.version_summaries 
+                 WHERE vcode = $1 and inc_wd = $2;"#;
+    let summ: VSummary = sqlx::query_as(sql)
+           .bind(vcode).bind(inc_wd)
+           .fetch_one(pool).await
            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     let mut header_txt = format!("{}\n\n\tVersion                  {vcode}\n\tDate                     {}",
@@ -130,7 +134,7 @@ async fn write_summary(output_file_path: &PathBuf, summ: &VSummary, inc_withdraw
 }
 
 
-async fn write_name_info(output_file_path: &PathBuf, vcode: &String, inc_withdrawn: bool, pool: &Pool<Postgres>, 
+async fn write_name_info(output_file_path: &PathBuf, vcode: &String, inc_wd: bool, pool: &Pool<Postgres>, 
                          singvals: &HashMap<String, Singleton>) -> Result<(), AppError> {
 
     let name_change_text = format!("{}\n{}{}", 
@@ -140,21 +144,21 @@ async fn write_name_info(output_file_path: &PathBuf, vcode: &String, inc_withdra
 
     // Name attribute summary - att_type 1
 
-    let table_text = get_attrib_table("name types", "Names", vcode, inc_withdrawn, pool).await?;
+    let table_text = get_attrib_table("name types", "Names", vcode, inc_wd, pool).await?;
     append_to_file(output_file_path, &table_text)?;
 
     // Count distributions - count_type: names, labels, aliases, acronyms
 
-    let table_text = get_distrib_table("names", "names", vcode, inc_withdrawn, pool).await?;
+    let table_text = get_distrib_table("names", "names", vcode, inc_wd, pool).await?;
     append_to_file(output_file_path, &table_text)?;
 
-    let table_text = get_distrib_table("labels", "labels", vcode, inc_withdrawn, pool).await?;
+    let table_text = get_distrib_table("labels", "labels", vcode, inc_wd, pool).await?;
     append_to_file(output_file_path, &table_text)?;
 
-    let table_text = get_distrib_table("aliases", "aliases", vcode, inc_withdrawn, pool).await?;
+    let table_text = get_distrib_table("aliases", "aliases", vcode, inc_wd, pool).await?;
     append_to_file(output_file_path, &table_text)?;
 
-    let table_text = get_distrib_table("acronyms", "acronyms", vcode, inc_withdrawn, pool).await?;
+    let table_text = get_distrib_table("acronyms", "acronyms", vcode, inc_wd, pool).await?;
     append_to_file(output_file_path, &table_text)?;
 
     Ok(())

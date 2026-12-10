@@ -25,6 +25,7 @@ pub fn get_sql() -> &'static str {
       , num_domains       int         null
     );
     
+    
     drop table if exists smm.count_distributions;
     create table smm.count_distributions
     (    

@@ -70,11 +70,11 @@ async fn simplify_lang_names(pool: &Pool<Postgres>) -> Result<(), AppError> {
     punctuation += remove_char("|", pool).await?;
     info!("{} sundry punctuation removed from lang names", punctuation);
 
-    let sql  = format!(r#"update rec.names
+    let sql  = r#"update rec.names
             set lang_name = replace(lang_name, '  ', ' ')
-            where lang_name like '%  %'; "#);
+            where lang_name like '%  %'; "#;
 
-    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+    let res = sqlx::query(sql).execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     info!("{res} double spaces replaced by single spaces");
     info!("");

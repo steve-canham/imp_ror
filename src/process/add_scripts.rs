@@ -63,7 +63,7 @@ pub async fn prepare_match_names(pool: &Pool<Postgres>) -> Result<(), AppError> 
         where match_name ~ '^the '
         and array_length(string_to_array(match_name, ' '), 1) > 2 "#;
 
-    let res = sqlx::query(AssertSqlSafe(sql)).execute(pool).await
+    let res = sqlx::query(sql).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     info!("{res} initial 'the's removed from match_names");
 
@@ -78,7 +78,7 @@ pub async fn prepare_script_names(pool: &Pool<Postgres>) -> Result<(), AppError>
     
     let sql  = r#"update rec.names
             set script_name = replace(match_name, ' ', ''); "#;
-    let res = sqlx::query(AssertSqlSafe(sql)).execute(pool).await
+    let res = sqlx::query(sql).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     
     info!("{res} script_names created");
@@ -341,6 +341,7 @@ pub async fn clean_japanese_script_codes (pool: &Pool<Postgres>) -> Result<(), A
     info!("");
     Ok(())
 }
+
 
 
 /* 

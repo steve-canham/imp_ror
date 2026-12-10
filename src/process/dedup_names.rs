@@ -72,11 +72,6 @@ async fn execute_sql(sql: &str, pool: &Pool<Postgres>) -> Result<PgQueryResult, 
     sqlx::raw_sql(AssertSqlSafe(sql)).execute(pool)
         .await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))
-    
-        //sqlx::query(&sql).execute(pool)
-        //.await
-        //.map_err(|e| AppError::SqlxError(e, sql.to_string()))
-   
 }
 
 async fn create_duplicates_table(pool: &Pool<Postgres>) -> Result<u64, AppError> {

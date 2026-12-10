@@ -4,17 +4,17 @@ mod export_structs;
 mod export_helpers;
 
 use log::{info, error};
-use sqlx::{Pool, Postgres, AssertSqlSafe};
+use sqlx::{Pool, Postgres};
 use crate::{err::AppError, setup::InitParams};
 
 pub async fn export_as_text(params: &InitParams, pool : &Pool<Postgres>) -> Result<(), AppError>
 {
     // Write out summary data for this dataset into the designated file
     // The data version is the 'current' ppr version.
-             
-    let dv = get_current_data_version(pool).await?;    
-    check_data_version_present_in_summary_data(&dv, params.flags.inc_withdrawn, pool).await?;  // ensure version summary is present
-
+    // ensure version summary is present
+    
+    let dv = get_current_data_version(pool).await?;  
+    check_data_version_in_summary_data(&dv, params.flags.inc_withdrawn, pool).await?;   
     export_text::generate_text(&params.output_folder, &dv, params.flags.inc_withdrawn, pool).await?;
     info!("Data summary generated as text file"); 
     Ok(())
@@ -33,14 +33,13 @@ pub async fn export_as_csv(params: &InitParams, pool : &Pool<Postgres>) -> Resul
     // if current or required version has -w = true, remember to add -w to the -x command
     // Ottherwise if there is a current version with -w  = false that will be the one exported
     
-    check_data_version_present_in_summary_data(&dv, params.flags.inc_withdrawn, pool).await?;
+    check_data_version_in_summary_data(&dv, params.flags.inc_withdrawn, pool).await?;
     
     // Write out summary data for this as a set of csv files into the designated folder
 
     export_csv::generate_csv(&params.output_folder, &dv, params.flags.inc_withdrawn, pool).await?;
     info!("Data summary generated as csv files"); 
     Ok(())
-   
 }
 
 pub async fn export_all_as_csv(params: &InitParams, pool : &Pool<Postgres>) -> Result<(), AppError>
@@ -60,16 +59,19 @@ pub async fn export_all_as_csv(params: &InitParams, pool : &Pool<Postgres>) -> R
     }
 }
 
-async fn check_data_version_present_in_summary_data(data_version: &String, inc_wd: bool, pool: &Pool<Postgres>)-> Result<(), AppError> {
-    
-    let sql = format!(r#"SELECT EXISTS(select vcode from smm.version_summaries 
-                         where vcode = '{data_version}'
-                         and inc_wd = {inc_wd})"#, );
-    let check_result: bool  = sqlx::query_scalar(AssertSqlSafe(sql.clone())).fetch_one(pool).await
+async fn check_data_version_in_summary_data(vcode: &String, inc_wd: bool, pool: &Pool<Postgres>)-> Result<bool, AppError> {
+
+    let sql = r#"select vcode from smm.version_summaries 
+                         where vcode = $1 and inc_wd = $2"#;
+
+    let check_result: Option<String> = sqlx::query_scalar(sql)
+        .bind(vcode).bind(inc_wd)
+        .fetch_optional(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
+   
     match check_result {
-        true => Ok(()),
-        _ => Result::Err(AppError::MissingVersion(data_version.to_string()))
+        Some(_) => Ok(true),
+        _ => Err(AppError::MissingVersion(vcode.to_string())),
     }
 }
 
