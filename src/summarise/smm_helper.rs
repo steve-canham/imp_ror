@@ -1,31 +1,33 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use sqlx::postgres::PgQueryResult;
 use crate::AppError;
 use super::smm_structs::{DistribRow, RankedRow, TypeRow, OrgRow, Singletons};
 
+
 pub async fn delete_any_existing_data(vcode: &String, inc_wd: bool, pool: &Pool<Postgres>) -> Result<PgQueryResult, AppError> {
 
-    let wc = format!(" WHERE vcode = '{vcode}' and inc_wd = {inc_wd}; ");
-    let del_sql = format!(r#"DELETE from smm.version_summaries {}
-                DELETE from smm.attributes_summary {}
-                DELETE from smm.count_distributions {}
-                DELETE from smm.ranked_distributions {}
-                DELETE from smm.singletons {}
-                DELETE from smm.org_type_and_lang_code {}
-                DELETE from smm.org_type_and_relationships {}"#
-                , wc, wc, wc, wc, wc, wc, wc);
-
-   sqlx::raw_sql(&del_sql).execute(pool).await
-         .map_err(|e| AppError::SqlxError(e, del_sql.to_string()))
+    let del_sql = format!(r#"DELETE from smm.version_summaries WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.attributes_summary WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.count_distributions WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.ranked_distributions WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.singletons WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.org_type_and_lang_code WHERE vcode = '{vcode}' and inc_wd = {inc_wd};
+                  DELETE from smm.org_type_and_relationships WHERE vcode = '{vcode}' and inc_wd = {inc_wd};"#);
+    
+    let safe_sql = AssertSqlSafe(del_sql.clone());
+    sqlx::raw_sql(safe_sql)
+        .execute(pool).await
+        .map_err(|e| AppError::SqlxError(e, del_sql.to_string()))
 }
 
 
-pub async fn create_name_attributes(sdv: &str, vcode: &String, inc_wd: bool, num_denom: i64, num_names: i64,
+pub async fn create_name_attributes(vcode: &str, inc_wd: bool, num_denom: i64, num_names: i64,
     pool: &Pool<Postgres>) ->  Result<PgQueryResult, AppError> {
 
     // Name attributes summary
 
-    let sql  = format!(r#"{sdv} rn.id as cat_id, 
+    let sql  = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+            rn.id as cat_id, 
             case when rn.name  = 'alias' then 'aliases'
             else rn.name||'s'
             end as cat_name,
@@ -36,12 +38,14 @@ pub async fn create_name_attributes(sdv: &str, vcode: &String, inc_wd: bool, num
             on rn.id = t.name_type
             group by rn.id, rn.name
             order by rn.id"#);
-           
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
-             .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 1, "name types", pool).await?;
 
-    let sql  = format!(r#"{sdv} rn.id + 100 as cat_id, 
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+             .fetch_all(pool).await
+             .map_err(|e| AppError::SqlxError(e, sql))?;
+    store_summary(rows, 1, "name types", pool).await?;
+
+    let sql  = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd,
+            rn.id + 100 as cat_id, 
             case when rn.name  = 'alias' then 'aliases w/o LCs'
             else rn.name||'s w/o LCs'
             end as cat_name,
@@ -53,95 +57,105 @@ pub async fn create_name_attributes(sdv: &str, vcode: &String, inc_wd: bool, num
             where t.lang_code is null
             group by rn.id, rn.name
             order by rn.id"#);
-            
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
-            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 2, "name types wolc", pool).await?;
-
+    
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+            .fetch_all(pool).await
+            .map_err(|e| AppError::SqlxError(e, sql))?;
+    store_summary(rows, 2, "name types wolc", pool).await?;
 
     let sql  = format!(r#"Update smm.attributes_summary set
             pc_of_atts = ROUND(number_cat*10000::float / {num_names})/100.0,
             pc_of_orgs = ROUND(number_orgs*10000::float / {num_denom})/100.0
             where vcode = '{vcode}' and att_id in (1, 2) "#);
-    sqlx::raw_sql(&sql).execute(pool).await
-            .map_err(|e| AppError::SqlxError(e, sql.to_string()))
+    
+     sqlx::query(AssertSqlSafe(sql.clone()))
+            .execute(pool).await
+            .map_err(|e| AppError::SqlxError(e, sql))
 }
 
 
-pub async fn create_other_attributes(sdv: &str, inc_wd: bool, num_denom: i64, num_types: i64,
+pub async fn create_other_attributes(vcode: &str, inc_wd: bool, num_denom: i64, num_types: i64,
 num_ext_ids:i64, num_links: i64, num_rels: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
 
     // Org type attributes summary
 
-    let sql  = format!(r#"{sdv} gt.id as cat_id, gt.name as cat_name, count(t.id) as number_cat,
-            round(count(t.id)*10000::float/{num_types})/100.0 as pc_of_atts,
+    let sql  = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+            gt.id as cat_id, gt.name as cat_name, count(t.id) as number_cat,
+            round(count(t.id)*10000::float / {num_types}::float) / 100.0 as pc_of_atts,
             count(distinct t.id) as number_orgs,
-            round(count(distinct t.id)*10000::float/{num_denom})/100.0 as pc_of_orgs
+            round(count(distinct t.id)*10000::float / {num_denom}::float) / 100.0 as pc_of_orgs
             from lup.ror_org_types gt
             inner join ppr.type t
             on gt.id = t.org_type   
             group by gt.id, gt.name
             order by gt.id;"#);
 
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 5, "org types", pool).await?;
+    store_summary(rows, 5, "org types", pool).await?;
 
     // External ids attributes summary
 
-   let sql  = format!(r#"{sdv} it.id as cat_id, it.name as cat_name, count(t.id) as number_cat,
-            round(count(t.id)*10000::float / {num_ext_ids})/100.0 as pc_of_atts,
+   let sql  = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+            it.id as cat_id, it.name as cat_name, count(t.id) as number_cat,
+            round(count(t.id)*10000::float / {num_ext_ids}::float) / 100.0 as pc_of_atts,
             count(distinct t.id) as number_orgs,
-            round(count(distinct t.id)*10000::float / {num_denom})/100.0 as pc_of_orgs
+            round(count(distinct t.id)*10000::float / {num_denom}::float) / 100.0 as pc_of_orgs
             from lup.ror_id_types it
             inner join ppr.external_ids t
             on it.id = t.id_type
             group by it.id, it.name
             order by it.id;"#);
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+           .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 10, "external id types", pool).await?;
+    store_summary(rows, 10, "external id types", pool).await?;
 
     // Links attributes summary
 
-    let sql  = format!(r#"{sdv} lt.id as cat_id, lt.name as cat_name, count(t.id) as number_cat,
-            round(count(t.id)*10000::float / {num_links})/100.0 as pc_of_atts,
+    let sql  = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+            lt.id as cat_id, lt.name as cat_name, count(t.id) as number_cat,
+            round(count(t.id)*10000::float / {num_links}::float) / 100.0 as pc_of_atts,
             count(distinct t.id) as number_orgs,
-            round(count(distinct t.id)*10000::float / {num_denom})/100.0 as pc_of_orgs
+            round(count(distinct t.id)*10000::float / {num_denom}::float) / 100.0 as pc_of_orgs
             from lup.ror_link_types lt
             inner join ppr.links t
             on lt.id = t.link_type
             group by lt.id, lt.name
             order by lt.id;"#);
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 11, "link types", pool).await?;
+    store_summary(rows, 11, "link types", pool).await?;
 
     // Relationships attributes summary
 
-    let sql = format!(r#"{sdv} rr.id as cat_id, rr.name as cat_name, count(t.id) as number_cat,
-            round(count(t.id)*10000::float / {num_rels})/100.0 as pc_of_atts,
+    let sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
+            rr.id as cat_id, rr.name as cat_name, count(t.id) as number_cat,
+            round(count(t.id)*10000::float / {num_rels}::float) / 100.0 as pc_of_atts,
             count(distinct t.id) as number_orgs,
-            round(count(distinct t.id)*10000::float / {num_denom})/100.0 as pc_of_orgs
+            round(count(distinct t.id)*10000::float / {num_denom}::float) / 100.0 as pc_of_orgs
             from lup.ror_rel_types rr
             inner join ppr.relationships t
             on rr.id = t.rel_type
             group by rr.id, rr.name
             order by rr.id;"#);
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_summary(rows, inc_wd, 12, "rel types", pool).await?;
+    store_summary(rows, 12, "rel types", pool).await?;
 
    // Funder types attributes summary.
     
    let num_funders = get_count("select count(*) from ppr.type where org_type = 600", pool).await?;
-   let rows = get_funder_cotypes(num_funders, num_denom, sdv, pool).await?; 
-   store_summary(rows, inc_wd, 6, "funder co-types", pool).await?;  
+   let rows = get_funder_cotypes(vcode, inc_wd, num_funders, num_denom, pool).await?; 
+   store_summary(rows, 6, "funder co-types", pool).await?;  
 
    Ok(())
 }
 
-async fn get_funder_cotypes(num_funders:i64, num_denom: i64, sdv: &str, pool: &Pool<Postgres>) -> Result<Vec<TypeRow>, AppError> {
+async fn get_funder_cotypes(vcode: &str, inc_wd: bool, num_funders:i64, num_denom: i64, pool: &Pool<Postgres>) -> Result<Vec<TypeRow>, AppError> {
 
     let sql =  format!(r#"drop table if exists ppr.temp_funder_types;
         create table ppr.temp_funder_types (
@@ -180,10 +194,11 @@ async fn get_funder_cotypes(num_funders:i64, num_denom: i64, sdv: &str, pool: &P
     	where other_type is null) n
         where org_type is null;"#);
 
-    sqlx::raw_sql(&sql).execute(pool).await
+    sqlx::raw_sql(AssertSqlSafe(sql.clone()))
+            .execute(pool).await
             .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
-    let sql =  format!(r#"{sdv} gt.id as cat_id, gt.name as cat_name, org_type_count as number_cat,
+    let sql =  format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, gt.id as cat_id, gt.name as cat_name, org_type_count as number_cat,
          round(org_type_count*10000::float/{num_funders})/100.0 as pc_of_atts,
          org_type_count as number_orgs,
          round(org_type_count*10000::float/{num_denom})/100.0 as pc_of_orgs
@@ -191,25 +206,27 @@ async fn get_funder_cotypes(num_funders:i64, num_denom: i64, sdv: &str, pool: &P
          inner join ppr.temp_funder_types t
          on gt.id = t.org_type;"#);
 
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     let sql = "drop table if exists ppr.temp_funder_types;";
-    sqlx::raw_sql(sql).execute(pool).await
+    sqlx::raw_sql(sql)
+            .execute(pool).await
             .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
               
     Ok(rows)
 }
 
 
-async fn store_summary(rows: Vec<TypeRow>, inc_wd: bool, att_id: i32, att_name: &str, pool: &Pool<Postgres>) -> Result<(), AppError> {
+async fn store_summary(rows: Vec<TypeRow>, att_id: i32, att_name: &str, pool: &Pool<Postgres>) -> Result<(), AppError> {
 
     let sql = r#"INSERT into smm.attributes_summary (vcode, inc_wd, att_id, att_name,
     cat_id, cat_name, number_cat, pc_of_atts, number_orgs, pc_of_orgs)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"#;
 
     for t in rows {
-        sqlx::query(sql).bind(t.vcode).bind(inc_wd).bind(att_id).bind(att_name).bind(t.cat_id).bind(t.cat_name)
+        sqlx::query(sql).bind(t.vcode).bind(t.inc_wd).bind(att_id).bind(att_name).bind(t.cat_id).bind(t.cat_name)
         .bind(t.number_cat).bind(t.pc_of_atts).bind(t.number_orgs).bind(t.pc_of_orgs)
         .execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
@@ -218,7 +235,7 @@ async fn store_summary(rows: Vec<TypeRow>, inc_wd: bool, att_id: i32, att_name: 
 }
 
 
-pub async fn create_count_distributions(sdv: &str, inc_wd: bool, num_denom: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
+pub async fn create_count_distributions(vcode: &str, inc_wd: bool, num_denom: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
 
     // All names count distribution
 
@@ -227,59 +244,56 @@ pub async fn create_count_distributions(sdv: &str, inc_wd: bool, num_denom: i64,
             from ppr.admin_data
             group by "#);
 
-    get_count_distribution(sdv, &core_sql, 1, "n_names", "names", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 2, "n_labels", "labels", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 3, "n_aliases", "aliases", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 4, "n_acronyms", "acronyms", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 9, "n_types", "org_types", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 10, "n_locs", "locs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 15, "n_ext_ids", "ext_ids", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 16, "n_links", "links", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 21, "n_parrels", "parent orgs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 22, "n_chrels", "child orgs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 23, "n_relrels", "related orgs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 24, "n_sucrels", "successor orgs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 25, "n_predrels", "predecessor orgs", inc_wd, pool).await?;
-    get_count_distribution(sdv, &core_sql, 30, "n_doms", "domains", inc_wd, pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 1, "n_names", "names", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 2, "n_labels", "labels", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 3, "n_aliases", "aliases", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 4, "n_acronyms", "acronyms", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 9, "n_types", "org_types", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 10, "n_locs", "locs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 15, "n_ext_ids", "ext_ids", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 16, "n_links", "links", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 21, "n_parrels", "parent orgs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 22, "n_chrels", "child orgs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 23, "n_relrels", "related orgs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 24, "n_sucrels", "successor orgs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 25, "n_predrels", "predecessor orgs", pool).await?;
+    get_count_distribution(vcode, inc_wd, &core_sql, 30, "n_doms", "domains", pool).await?;
 
     Ok(())
 }
 
-async fn get_count_distribution(sdv: &str, core_sql: &str, count_id: i32, fld_name: &str, 
-                                 count_name: &str, inc_wd: bool, pool: &Pool<Postgres>) ->  Result<(), AppError> {
 
-    let sql = format!(r#"{sdv} {fld_name} {core_sql} {fld_name} order by {fld_name};"#);
-    let rows: Vec<DistribRow> = sqlx::query_as(&sql).fetch_all(pool).await
+async fn get_count_distribution(vcode: &str, inc_wd: bool, core_sql: &str, count_id: i32, fld_name: &str, 
+                                 count_name: &str, pool: &Pool<Postgres>) ->  Result<(), AppError> {
+
+    let sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, {fld_name} {core_sql} {fld_name} order by {fld_name};"#);
+    let rows: Vec<DistribRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_distrib(rows, count_id, count_name, inc_wd, pool).await?;
-    Ok(())
-}
-
-
-async fn store_distrib(rows: Vec<DistribRow>, count_id: i32, count_name: &str, inc_wd: bool, pool: &Pool<Postgres>)-> Result<(), AppError> {
-
+    
     let sql = r#"INSERT INTO smm.count_distributions (vcode, inc_wd,
     count_id, count_name, count, num_of_orgs, pc_of_orgs) values($1, $2, $3, $4, $5, $6, $7)"#;
 
     for r in rows {
-        sqlx::query(&sql)
-        .bind(r.vcode).bind(inc_wd).bind(count_id).bind(count_name)
+        sqlx::query(AssertSqlSafe(sql))
+        .bind(r.vcode).bind(r.inc_wd).bind(count_id).bind(count_name)
         .bind(r.count).bind(r.num_of_orgs).bind(r.pc_of_orgs)
         .execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     }
+    
     Ok(())
 }
 
 
-pub async fn create_ranked_count_distributions(vcode: &String, sdv: &str, inc_wd: bool, num_names: i64,
+pub async fn create_ranked_count_distributions(vcode: &str, inc_wd: bool, num_names: i64,
 num_locs: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
 
     // Non-English language ranked distribution (non-acronym names only.
 
     let num_nacro = get_count("select count(*) from ppr.names where name_type <> 10", pool).await?;
     let num_nacne = get_count("select count(*) from ppr.names where name_type <> 10 and lang_code <> 'en'", pool).await?;
-    let sql = format!(r#"{sdv} lc.name as entity, count(n.id) as number,
+    let sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, lc.name as entity, count(n.id) as number,
             ROUND(count(n.id)*10000::float / {num_nacne})/100.0 as pc_of_entities,
             ROUND(count(n.id)*10000::float / {num_nacro})/100.0 as pc_of_base_set
             from ppr.names n inner join lup.lang_codes lc
@@ -287,15 +301,16 @@ num_locs: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
             where name_type <> 10 and lang_code <> 'en'
             group by lc.name
             order by count(n.id) desc;"#);
-    let rows: Vec<RankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
-            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_ranked_distrib(&vcode, &rows, inc_wd, 1, "languages",
-             num_nacne, num_names, pool).await?;
+    
+    let rows: Vec<RankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
+        .map_err(|e| AppError::SqlxError(e, sql))?;
+    store_ranked_distrib(vcode, inc_wd, &rows, 1, "languages", num_nacne, num_names, pool).await?;
 
     // Non-Latin script ranked distribution.
 
     let num_nltn = get_count("select count(*) from ppr.names where script_code <> 'Latn'", pool).await?;
-    let sql = format!(r#"{sdv} ls.iso_name as entity, count(n.id) as number,
+    let sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, ls.iso_name as entity, count(n.id) as number,
             ROUND(count(n.id)*10000::float / {num_nltn})/100.0 as pc_of_entities,
             ROUND(count(n.id)*10000::float / {num_names})/100.0 as pc_of_base_set
             from ppr.names n inner join lup.lang_scripts ls
@@ -304,30 +319,31 @@ num_locs: i64, pool: &Pool<Postgres>) ->  Result<(), AppError> {
             group by ls.iso_name
             order by count(n.id) desc; "#);
 
-    let rows: Vec<RankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_ranked_distrib(&vcode, &rows, inc_wd, 2, "scripts",
-            num_nltn, num_names, pool).await?;
+    let rows: Vec<RankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
+        .map_err(|e| AppError::SqlxError(e, sql))?;
+    store_ranked_distrib(vcode, inc_wd, &rows, 2, "scripts", num_nltn, num_names, pool).await?;
 
     // Country ranked distribution (and non US pc).
 
     let num_nus = get_count("select count(*) from ppr.locations where country_code <> 'US'", pool).await?;
-    let sql = format!(r#"{sdv} country_name as entity, count(id) as number,
+    let sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, country_name as entity, count(id) as number,
             ROUND(count(c.id)*10000::float / {num_nus})/100.0 as pc_of_entities,
             ROUND(count(c.id)*10000::float / {num_locs})/100.0 as pc_of_base_set
             from ppr.locations c
             group by country_name
             order by count(country_name) desc;"#);
-    let rows: Vec<RankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
-    store_ranked_distrib(&vcode, &rows, inc_wd, 3, "countries",
-            num_nus, num_locs, pool).await?;
+    
+    let rows: Vec<RankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone()))
+        .fetch_all(pool).await
+        .map_err(|e| AppError::SqlxError(e, sql))?;
+    store_ranked_distrib(vcode, inc_wd, &rows, 3, "countries", num_nus, num_locs, pool).await?;
 
     Ok(())
 }
 
 
-async fn store_ranked_distrib(vcode: &String, rows: &Vec<RankedRow>, inc_wd: bool, dist_id : i32, dist_name: &str, 
+async fn store_ranked_distrib(vcode: &str, inc_wd: bool, rows: &Vec<RankedRow>, dist_id : i32, dist_name: &str, 
     entity_total: i64, base_set_total: i64, pool: &Pool<Postgres>) -> Result<(), AppError> {
 
     let mut i = 0;
@@ -339,7 +355,7 @@ async fn store_ranked_distrib(vcode: &String, rows: &Vec<RankedRow>, inc_wd: boo
     for r in rows {
         i += 1;
         if i < 26 {
-            sqlx::query(sql).bind(r.vcode.clone()).bind(inc_wd).bind(dist_id).bind(dist_name).bind(i)
+            sqlx::query(sql).bind(r.vcode.clone()).bind(r.inc_wd).bind(dist_id).bind(dist_name).bind(i)
             .bind(r.entity.clone()).bind(r.number).bind(r.pc_of_entities).bind(r.pc_of_base_set)
             .execute(pool).await
             .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
@@ -357,15 +373,17 @@ async fn store_ranked_distrib(vcode: &String, rows: &Vec<RankedRow>, inc_wd: boo
             rank, entity, number, pc_of_entities, pc_of_base_set)
             values($1, $2, $3, $4, $5, $6, $7, $8, $9)"#;
 
-        sqlx::query(sql).bind(vcode).bind(inc_wd).bind(dist_id).bind(dist_name).bind(26)
-        .bind(remainder_name).bind(rest_total).bind(rest_ent_pc).bind(rest_bs_pc)
-        .execute(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
+        sqlx::query(sql)
+            .bind(vcode).bind(inc_wd).bind(dist_id).bind(dist_name).bind(26)
+            .bind(remainder_name).bind(rest_total).bind(rest_ent_pc).bind(rest_bs_pc)
+            .execute(pool).await
+            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     }
     Ok(())
 }
 
-pub async fn create_type_linked_tables(sdv: &str, inc_wd: bool, pool: &Pool<Postgres>) ->  Result<(), AppError> {
+
+pub async fn create_type_linked_tables(vcode: &str, inc_wd: bool, pool: &Pool<Postgres>) ->  Result<(), AppError> {
 
     // Get the organisation type categories and total numbers (twice).
     // These are then fed into each of the type linked summary types
@@ -381,13 +399,13 @@ pub async fn create_type_linked_tables(sdv: &str, inc_wd: bool, pool: &Pool<Post
     let rows: Vec<OrgRow> = sqlx::query_as(org_sql).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, org_sql.to_string()))?;
 
-    store_types_with_lang_code(sdv, &rows, inc_wd, pool).await?;
-    store_types_and_relationships(sdv, &rows, inc_wd, pool).await?;
+    store_types_with_lang_code(vcode, inc_wd, &rows,  pool).await?;
+    store_types_and_relationships(vcode, inc_wd, &rows, pool).await?;
     Ok(())
 }
 
 
-pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_wd: bool, pool: &Pool<Postgres>) -> Result<(), AppError> {
+pub async fn store_types_with_lang_code(vcode: &str, inc_wd: bool, org_rows: &Vec<OrgRow>, pool: &Pool<Postgres>) -> Result<(), AppError> {
 
     // For each org type, and each of the three name types (therefore 9 x 3 rows),
     // get total number of names and numbers with / without lang codes.
@@ -395,6 +413,7 @@ pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_w
     #[derive(sqlx::FromRow)]
     struct NameLCRow {
         vcode: String,
+        inc_wd: bool,
         ntype_id: i32,
         ntype: String,
         total: i64,
@@ -408,7 +427,7 @@ pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_w
 
         // Get the data on the names linked to these organisations
 
-        let lc_sql = format!(r#"{sdv}
+        let lc_sql = format!(r#"r#"select '{vcode}' as vcode, {inc_wd} as inc_wd, 
                 name_type as ntype_id,
                 case name_type
                     when 5 then 'label'
@@ -433,7 +452,8 @@ pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_w
                 group by ns.name_type
                 order by ns.name_type;"#, t.org_type_id);
 
-        let name_lc_rows: Vec<NameLCRow> = sqlx::query_as(&lc_sql).fetch_all(pool).await
+        let name_lc_rows: Vec<NameLCRow> = sqlx::query_as(AssertSqlSafe(lc_sql.clone()))
+            .fetch_all(pool).await
             .map_err(|e| AppError::SqlxError(e, lc_sql.to_string()))?;
 
         // Store the individual rows.
@@ -443,7 +463,7 @@ pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_w
                         name_type_id, name_type, names_num, names_wlc, names_wolc, names_wlc_pc, names_wolc_pc)
                         values($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"#;
             sqlx::query(sql)
-            .bind(r.vcode).bind(inc_wd).bind(t.org_type_id).bind(t.name.clone()).bind(r.ntype_id). bind(r.ntype).bind(r.total)
+            .bind(r.vcode).bind(r.inc_wd).bind(t.org_type_id).bind(t.name.clone()).bind(r.ntype_id). bind(r.ntype).bind(r.total)
             .bind(r.names_wlc).bind(r.names_wolc).bind(r.names_wlc_pc).bind(r.names_wolc_pc)
             .execute(pool)
             .await
@@ -455,7 +475,7 @@ pub async fn store_types_with_lang_code(sdv: &str, org_rows: &Vec<OrgRow>, inc_w
 }
 
 
-pub async fn store_types_and_relationships(sdv: &str, org_rows: &Vec<OrgRow>, inc_wd: bool, pool: &Pool<Postgres>) -> Result<(), AppError> {
+pub async fn store_types_and_relationships(vcode: &str, inc_wd: bool, org_rows: &Vec<OrgRow>, pool: &Pool<Postgres>) -> Result<(), AppError> {
 
     // For each org type, and each of the 5 relationship types (therefore up to 9 x 5 rows),
     // get number of orgs having one or more relationships of each type, and the total number of orgs involved.
@@ -463,6 +483,7 @@ pub async fn store_types_and_relationships(sdv: &str, org_rows: &Vec<OrgRow>, in
     #[derive(sqlx::FromRow)]
     struct TypeRelRow {
         vcode: String,
+        inc_wd: bool,
         rtype_id: i32,
         rtype: String,
         num_rels: i64,
@@ -474,7 +495,7 @@ pub async fn store_types_and_relationships(sdv: &str, org_rows: &Vec<OrgRow>, in
 
         // Get the data on the names linked to these organisations
 
-        let tr_sql = format!(r#"{sdv}
+        let tr_sql = format!(r#"select '{vcode}' as vcode, {inc_wd} as inc_wd,  
             rs.rel_type as rtype_id,
             case rs.rel_type
                 when 1 then 'has parent'
@@ -495,8 +516,9 @@ pub async fn store_types_and_relationships(sdv: &str, org_rows: &Vec<OrgRow>, in
             group by rs.rel_type
             order by rs.rel_type;"#, t.org_num, t.org_type_id);
 
-        let rel_rows: Vec<TypeRelRow> = sqlx::query_as(&tr_sql).fetch_all(pool).await
-            .map_err(|e| AppError::SqlxError(e, tr_sql.to_string()))?;
+        let rel_rows: Vec<TypeRelRow> = sqlx::query_as(AssertSqlSafe(tr_sql.clone()))
+            .fetch_all(pool).await
+            .map_err(|e| AppError::SqlxError(e, tr_sql))?;
 
         // Store the individual rows.
 
@@ -505,7 +527,7 @@ pub async fn store_types_and_relationships(sdv: &str, org_rows: &Vec<OrgRow>, in
                     rel_type_id, rel_type, num_links, num_orgs, num_orgs_total, num_orgs_pc)
                     values($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"#;
             sqlx::query(sql)
-            .bind(r.vcode).bind(inc_wd).bind(t.org_type_id).bind(t.name.clone()).bind(r.rtype_id).bind(r.rtype).bind(r.num_rels)
+            .bind(r.vcode).bind(r.inc_wd).bind(t.org_type_id).bind(t.name.clone()).bind(r.rtype_id).bind(r.rtype).bind(r.num_rels)
             .bind(r.num_orgs).bind(t.org_num).bind(r.num_orgs_pc)
             .execute(pool)
             .await
@@ -675,10 +697,10 @@ pub async fn store_singletons(vcode: &String, inc_wd: bool, num_denom: i64, num_
 }
 
 
-pub async fn get_count (sql_string: &str, pool: &Pool<Postgres>) -> Result<i64, AppError> {
-     sqlx::query_scalar(sql_string)
+pub async fn get_count (sql: &str, pool: &Pool<Postgres>) -> Result<i64, AppError> {
+     sqlx::query_scalar(AssertSqlSafe(sql))
         .fetch_one(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql_string.to_string()))
+        .map_err(|e| AppError::SqlxError(e, sql.to_string()))
 }
 
 
@@ -703,9 +725,9 @@ async fn get_rel_imbalance(f1_type: u8, f2_type: u8, pool: &Pool<Postgres>) -> R
           and f1.related_id = f2.id
           where f2.id is null;", f1_type, f2_type);
 
-    sqlx::query_scalar(&sql)
+    sqlx::query_scalar(AssertSqlSafe(sql.clone()))
     .fetch_one(pool)
     .await
-    .map_err(|e| AppError::SqlxError(e, sql.to_string()))
+    .map_err(|e| AppError::SqlxError(e, sql))
 
   }

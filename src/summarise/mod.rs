@@ -30,8 +30,7 @@ pub async fn store_summary_data (params: &InitParams, pool: &Pool<Postgres>) -> 
     let vdate = NaiveDate::parse_from_str(&fp.vdate_as_string, "%Y-%m-%d").unwrap();
     let vdays = fp.vdays;
     let inc_wd = fp.inc_wd;
-    let sdv = format!("select '{}' as vcode, ",  vcode);   // common beginning of sql statements
-    
+       
     // Delete existing data in smm. tables for this version and construct the 
     // initial version summary table by obtaining record counts of all ppr tables.                  
 
@@ -75,18 +74,18 @@ pub async fn store_summary_data (params: &InitParams, pool: &Pool<Postgres>) -> 
 
     // Summarise the data in the groups represented by the functions below.
 
-    smm_helper::create_name_attributes(&sdv, &vcode, inc_wd, num_denom, num_names, pool).await?;
-    smm_helper::create_other_attributes(&sdv, inc_wd, num_denom, num_types, num_ext_ids, 
+    smm_helper::create_name_attributes(&vcode, inc_wd, num_denom, num_names, pool).await?;
+    smm_helper::create_other_attributes(&vcode, inc_wd, num_denom, num_types, num_ext_ids, 
                             num_links, num_rels, pool).await?;
     info!("Attribute summaries created");
 
-    smm_helper::create_count_distributions(&sdv, inc_wd, num_denom, pool).await?;     
+    smm_helper::create_count_distributions(&vcode, inc_wd, num_denom, pool).await?;     
     info!("Count distributions created");
 
-    smm_helper::create_ranked_count_distributions(&vcode, &sdv, inc_wd, num_names, num_locations, pool).await?;   
+    smm_helper::create_ranked_count_distributions(&vcode, inc_wd, num_names, num_locations, pool).await?;   
     info!("Ranked count distributions created");
 
-    smm_helper::create_type_linked_tables(&sdv, inc_wd, pool).await?;
+    smm_helper::create_type_linked_tables(&vcode, inc_wd, pool).await?;
     smm_helper::store_singletons(&vcode, inc_wd, num_denom, num_names, pool).await?;
     info!("All summary data transferred to smm tables"); 
     

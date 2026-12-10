@@ -1,5 +1,5 @@
 
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use crate::AppError;
 use log::info;
 
@@ -63,7 +63,7 @@ pub async fn prepare_match_names(pool: &Pool<Postgres>) -> Result<(), AppError> 
         where match_name ~ '^the '
         and array_length(string_to_array(match_name, ' '), 1) > 2 "#;
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql)).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     info!("{res} initial 'the's removed from match_names");
 
@@ -78,7 +78,7 @@ pub async fn prepare_script_names(pool: &Pool<Postgres>) -> Result<(), AppError>
     
     let sql  = r#"update rec.names
             set script_name = replace(match_name, ' ', ''); "#;
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql)).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     
     info!("{res} script_names created");
@@ -103,7 +103,7 @@ async fn remove_chars(chars: &str, rep_type: i32, pool: &Pool<Postgres>) -> Resu
             end
             where match_name like '%{chars}%'; "#);
 
-    let n = sqlx::query(&sql).execute(pool).await
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
 
     if n > 0 {
@@ -139,7 +139,7 @@ async fn replace_chars(chars: &str, replacement: &str, rep_type: i32, pool: &Poo
             end
             where match_name like '%{chars}%'; "#);
 
-    let n = sqlx::query(&sql).execute(pool).await
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
 
     if n > 0 {
@@ -176,7 +176,7 @@ async fn replace_unicode_char(unicode_char: &str, rep_type: i32, char_descriptio
             end
             where match_name ~ U&'\{unicode_char}'; "#);
 
-    let n = sqlx::query(&sql).execute(pool).await
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
 
     if n > 0 {
@@ -228,7 +228,7 @@ pub async fn add_script_codes (pool: &Pool<Postgres>) -> Result<(), AppError> {
                     set der_script = der_script||', '||'{}' 
                     where script_name ~ '[\u{:0>4}-\u{:0>4}]'"#, r.code, r.hex_start, r.hex_end);
 
-            let res = sqlx::query(&sql).execute(pool).await
+            let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
                 .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
 
             if res > 0 {
@@ -245,7 +245,7 @@ pub async fn add_script_codes (pool: &Pool<Postgres>) -> Result<(), AppError> {
             where ascii(substr(script_name, 1, 1)) >= {}
             and ascii(substr(script_name, 1, 1)) <= {}"#, r.code, r.ascii_start, r.ascii_end);
     
-            sqlx::query(&sql).execute(pool).await
+            sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
                 .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
         }
 

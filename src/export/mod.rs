@@ -4,7 +4,7 @@ mod export_structs;
 mod export_helpers;
 
 use log::{info, error};
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use crate::{err::AppError, setup::InitParams};
 
 pub async fn export_as_text(params: &InitParams, pool : &Pool<Postgres>) -> Result<(), AppError>
@@ -65,7 +65,7 @@ async fn check_data_version_present_in_summary_data(data_version: &String, inc_w
     let sql = format!(r#"SELECT EXISTS(select vcode from smm.version_summaries 
                          where vcode = '{data_version}'
                          and inc_wd = {inc_wd})"#, );
-    let check_result: bool  = sqlx::query_scalar(&sql).fetch_one(pool).await
+    let check_result: bool  = sqlx::query_scalar(AssertSqlSafe(sql.clone())).fetch_one(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     match check_result {
         true => Ok(()),

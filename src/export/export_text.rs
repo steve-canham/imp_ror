@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use std::{collections::HashMap, path::PathBuf};
 use crate::AppError;
 use chrono::{DateTime, Local};
@@ -39,7 +39,7 @@ async fn collect_singleton_values(vcode: &String, inc_withdrawn: bool, pool: &Po
     let mut sstructs = HashMap::new();
     let sql = format!(r#"SELECT name, description, number, pc from smm.singletons 
               WHERE vcode = '{vcode}' and inc_wd = {inc_withdrawn};"#);
-    let srows: Vec<SingletonRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let srows: Vec<SingletonRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     
     for r in srows { 
@@ -64,7 +64,7 @@ async fn write_header(output_file_path: &PathBuf, vcode: &String,
 
     let sql = format!(r#"SELECT * from smm.version_summaries 
                       WHERE vcode = '{vcode}' and inc_wd = {inc_withdrawn};"#);
-    let summ: VSummary = sqlx::query_as(&sql).fetch_one(pool).await
+    let summ: VSummary = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_one(pool).await
            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     let mut header_txt = format!("{}\n\n\tVersion                  {vcode}\n\tDate                     {}",

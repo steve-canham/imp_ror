@@ -107,7 +107,8 @@ async fn record_version_and_dates(data_version: &String, data_date: &String, poo
     
     let sql = r#"INSERT into src.version_details (version, data_date, data_days)
                     values ($1, $2, $3);"#;
-    sqlx::query(&sql).bind(data_version).bind(data_date).bind(duration.num_days())
+    sqlx::query(sql)
+        .bind(data_version).bind(data_date).bind(duration.num_days())
         .execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     Ok(())
@@ -143,8 +144,10 @@ pub async fn summarise_import(pool : &Pool<Postgres>) -> Result<(), AppError>
 
 
 pub async fn write_record_num (table_name: &str, pool: &Pool<Postgres>) -> Result<(), AppError> {
-    let sql = format!("SELECT COUNT(*) FROM src.{table_name}");
-    let res: i64 = sqlx::query_scalar(&sql)
+
+    let sql = "SELECT COUNT(*) FROM src.$1";
+    let res: i64 = sqlx::query_scalar(sql)
+        .bind(table_name)
         .fetch_one(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     info!("Total records in src.{table_name}: {res}");

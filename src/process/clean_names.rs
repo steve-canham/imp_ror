@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use log::info;
 use crate::AppError;
 
@@ -534,9 +534,9 @@ async fn execute_sql(sql: &str, change: &str, rep_type: i32, pool: &Pool<Postgre
         else change_type||', '||'{change2}'
     end 
     where "#).as_str());
-    let n = sqlx::query(&sql).execute(pool)
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool)
         .await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
+        .map_err(|e| AppError::SqlxError(e, sql))?.rows_affected();
    
     if n > 0 {
         if n == 1 {
@@ -566,8 +566,8 @@ async fn execute_regex_replace(regex: &str, wh: &str, change: &str, rep_type: i3
     end 
     where {wh}"#);
     
-    let n = sqlx::query(&sql).execute(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+        .map_err(|e| AppError::SqlxError(e, sql))?.rows_affected();
    
     if n > 0 {
         if n == 1 {
@@ -599,8 +599,8 @@ async fn replace_chars(chars: &str, replacement: &str, description: &str,
             end
             where display_name like '%{chars2}%' "#);
 
-    let n = sqlx::query(&sql).execute(pool).await
-    .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+    .map_err(|e| AppError::SqlxError(e, sql))?.rows_affected();
 
     if n > 0 {
         if n == 1 {
@@ -639,8 +639,8 @@ async fn replace_unicode_char(unicode_char: &str, rep_type: i32, char_descriptio
             end
             where display_name like U&'%\{unicode_char}%'; "#);
 
-    let n = sqlx::query(&sql).execute(pool).await
-    .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
+    let n = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+    .map_err(|e| AppError::SqlxError(e, sql))?.rows_affected();
 
     if n > 0 {
         if n == 1 {
@@ -686,14 +686,14 @@ pub async fn swap_double_quotes(quotes: &str, pool: &Pool<Postgres>) -> Result<u
        set display_name = replace(display_name, '“', '{lh_dq}')
         where display_name like '%“%'"#);
 
-    sqlx::query(&sql).execute(pool).await
-        .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
+    sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
+        .map_err(|e| AppError::SqlxError(e, sql))?;
 
     let sql  = format!(r#"update rec.names
        set display_name = replace(display_name, '”', '{rh_dq}')
         where display_name like '%”%'"#);
 
-    let r = sqlx::query(&sql).execute(pool).await
+    let r = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     
     Ok(r)

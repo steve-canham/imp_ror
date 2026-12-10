@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use log::info;
 use crate::AppError;
 
@@ -39,7 +39,7 @@ pub async fn assign_lang(names: Vec<&str>, lang_code: &str, countries: &str, poo
                 {name_crit};"#)
     };
     
-    let res = sqlx::raw_sql(&sql).execute(pool)
+    let res = sqlx::raw_sql(AssertSqlSafe(sql.clone())).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql))?;
     Ok(res.rows_affected())
 }
@@ -76,7 +76,7 @@ pub async fn assign_lang_using_display_name(names: Vec<&str>, lang_code: &str, c
                 and ({word_list});"#)
     };
     
-    let res = sqlx::raw_sql(&sql).execute(pool)
+    let res = sqlx::raw_sql(AssertSqlSafe(sql.clone())).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql))?;
     Ok(res.rows_affected())
 }
@@ -96,7 +96,7 @@ pub async fn assign_lang_using_acronym(names: Vec<&str>, lang_code: &str, countr
                 and country_code in ({countries})
                 and ({word_list});"#);
     
-    let res = sqlx::raw_sql(&sql).execute(pool)
+    let res = sqlx::raw_sql(AssertSqlSafe(sql.clone())).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql))?;
     Ok(res.rows_affected())
 }

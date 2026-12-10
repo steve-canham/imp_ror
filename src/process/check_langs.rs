@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use log::info;
 use crate::AppError;
 use super::specific_langs::*;
@@ -74,7 +74,7 @@ async fn simplify_lang_names(pool: &Pool<Postgres>) -> Result<(), AppError> {
             set lang_name = replace(lang_name, '  ', ' ')
             where lang_name like '%  %'; "#);
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?.rows_affected();
     info!("{res} double spaces replaced by single spaces");
     info!("");
@@ -88,7 +88,7 @@ async fn remove_char(char: &str, pool: &Pool<Postgres>) -> Result<u64, AppError>
             set lang_name = replace(lang_name, '{char}', '')
             where lang_name like '%{char}%'; "#);
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     Ok(res.rows_affected())
@@ -1243,7 +1243,7 @@ async fn update_lang_code_by_country(lang_code: &str, country_code: &str, pool: 
         and der_script <> 'Latn'
         and country_code in {country_code};"#);
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql))?;
 
     Ok(res.rows_affected())
@@ -1257,7 +1257,7 @@ async fn update_lang_code_by_script(lang_code: &str, script_code: &str, pool: &P
         where der_lang is null 
         and der_script in {script_code} ;"#);
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql))?;
 
     Ok(res.rows_affected())
@@ -1272,7 +1272,7 @@ async fn update_lang_code_by_script_and_country(lang_code: &str, script_code: &s
         and der_script in {script_code} 
         and country_code in {country_code};"#);
 
-    let res = sqlx::query(&sql).execute(pool).await
+    let res = sqlx::query(AssertSqlSafe(sql.clone())).execute(pool).await
     .map_err(|e| AppError::SqlxError(e, sql))?;
 
     Ok(res.rows_affected())

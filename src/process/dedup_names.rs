@@ -1,4 +1,4 @@
-use sqlx::{postgres::PgQueryResult, Pool, Postgres};
+use sqlx::{postgres::PgQueryResult, Pool, Postgres, AssertSqlSafe};
 use log::info;
 use crate::AppError;
 
@@ -69,7 +69,7 @@ pub async fn remove_dups (pool: &Pool<Postgres>) -> Result<(), AppError> {
 
 async fn execute_sql(sql: &str, pool: &Pool<Postgres>) -> Result<PgQueryResult, AppError> {
 
-    sqlx::raw_sql(sql).execute(pool)
+    sqlx::raw_sql(AssertSqlSafe(sql)).execute(pool)
         .await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))
     

@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use std::path::PathBuf;
 use crate::err::AppError;
 use chrono::Local;
@@ -24,7 +24,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                                num_types, num_links, num_ext_ids, num_rels, num_locations, num_domains 
                                from smm.version_summaries vs
                                {where_clause}");
-    let summ: CSVSummaryRow = sqlx::query_as(&sql).fetch_one(pool).await
+    let summ: CSVSummaryRow = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_one(pool).await
            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     let summ_as_vec = vec![summ];
     generate_file(&file_path, summ_as_vec)?;
@@ -43,7 +43,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by att_id, cat_id;"#);
 
-    let att_rows: Vec<CSVAttributeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let att_rows: Vec<CSVAttributeRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, att_rows)?;
 
@@ -61,7 +61,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by count_id, count;"#);
 
-    let cdist_rows: Vec<CSVDistribRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let cdist_rows: Vec<CSVDistribRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, cdist_rows)?;
 
@@ -79,7 +79,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by dist_id, rank;"#);
 
-    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, rdist_rows)?;
 
@@ -97,7 +97,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by id;"#);
     
-    let sing_rows: Vec<CSVSingletonRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let sing_rows: Vec<CSVSingletonRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, sing_rows)?;
 
@@ -116,7 +116,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by name_type_id, org_type_id;"#);
 
-    let orglang_rows: Vec<CSVOrgAndLangRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let orglang_rows: Vec<CSVOrgAndLangRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, orglang_rows)?;
 
@@ -135,7 +135,7 @@ pub async fn generate_csv(output_folder : &PathBuf, data_version: &String,
                             {where_clause}
                             order by rel_type_id, org_type_id;"#);
    
-    let orgrel_rows: Vec<CSVOrgAndRelRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let orgrel_rows: Vec<CSVOrgAndRelRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;                               
     generate_file(&file_path, orgrel_rows)?;
 
@@ -160,7 +160,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                                from smm.version_summaries vs 
                                {where_clause} 
                                order by vdays;");
-    let summs: Vec<CSVSummaryRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let summs: Vec<CSVSummaryRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
            .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, summs)?;
 
@@ -178,7 +178,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             {where_clause}
                             order by att_id, cat_id, vs.vdays;"#);
 
-    let att_rows: Vec<CSVAttributeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let att_rows: Vec<CSVAttributeRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, att_rows)?;
   
@@ -196,7 +196,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             {where_clause} 
                             order by count_id, count, vs.vdays;"#);
 
-    let cdist_rows: Vec<CSVDistribRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let cdist_rows: Vec<CSVDistribRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, cdist_rows)?;
 
@@ -217,7 +217,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             and dist_id = 1
                             order by dist_id, rank, vs.vdays;"#);
 
-    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, rdist_rows)?;
 
@@ -235,7 +235,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             and dist_id = 2
                             order by dist_id, rank, vs.vdays;"#);
 
-    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, rdist_rows)?;
 
@@ -253,7 +253,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             and dist_id = 3
                             order by dist_id, rank, vs.vdays;"#);
 
-    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rdist_rows: Vec<CSVRankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, rdist_rows)?;
 
@@ -276,7 +276,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             {where_clause}
                             order by id, vs.vdays;"#);
     
-    let sing_rows: Vec<CSVSingletonRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let sing_rows: Vec<CSVSingletonRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, sing_rows)?;
 
@@ -295,7 +295,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             {where_clause}
                             order by name_type_id, org_type_id, vs.vdays;"#);
 
-    let orglang_rows: Vec<CSVOrgAndLangRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let orglang_rows: Vec<CSVOrgAndLangRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     generate_file(&file_path, orglang_rows)?;
 
@@ -314,7 +314,7 @@ pub async fn generate_all_versions_csv(output_folder : &PathBuf, inc_withdrawn: 
                             {where_clause}
                             order by rel_type_id, org_type_id, vs.vdays;"#);
    
-    let orgrel_rows: Vec<CSVOrgAndRelRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let orgrel_rows: Vec<CSVOrgAndRelRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;       
     generate_file(&file_path, orgrel_rows)?;
 

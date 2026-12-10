@@ -12,6 +12,7 @@ pub struct FileParams {
 #[derive(sqlx::FromRow)]
 pub struct TypeRow {
     pub vcode: String,
+    pub inc_wd: bool,
     pub cat_id: i32,
     pub cat_name: String,
     pub number_cat: i64,
@@ -23,6 +24,7 @@ pub struct TypeRow {
 #[derive(sqlx::FromRow)]
 pub struct DistribRow {
   pub vcode: String,
+  pub inc_wd: bool,
   pub count: i32,
   pub num_of_orgs: i64,
   pub pc_of_orgs: f64,
@@ -31,6 +33,7 @@ pub struct DistribRow {
 #[derive(sqlx::FromRow)]
 pub struct RankedRow {
   pub vcode: String,
+  pub inc_wd: bool,
   pub entity: String,
   pub number: i64,
   pub pc_of_entities: f64,
@@ -81,9 +84,9 @@ impl Singletons {
 
     pub async fn store(&self, pool : &Pool<Postgres>)  -> Result<PgQueryResult, AppError> {
 
-        let sql = format!(r#"INSERT INTO smm.singletons (vcode, inc_wd, id, name, description, number, pc)
-            SELECT * FROM UNNEST($1::text[], $2::bool[], $3::int[], $4::text[], $5::text[], $6::int[], $7::real[])"#);
-        sqlx::query(&sql)
+        let sql = r#"INSERT INTO smm.singletons (vcode, inc_wd, id, name, description, number, pc)
+            SELECT * FROM UNNEST($1::text[], $2::bool[], $3::int[], $4::text[], $5::text[], $6::int[], $7::real[])"#;
+        sqlx::query(sql)
         .bind(&self.vcodes).bind(&self.inc_wds).bind(&self.ids)
         .bind(&self.names).bind(&self.descriptions)
         .bind(&self.numbers).bind(&self.pcs)

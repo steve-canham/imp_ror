@@ -1,5 +1,5 @@
 
-pub fn get_sql<'a>() -> &'a str {
+pub fn get_sql() -> &'static str {
 
     r#"SET client_min_messages TO WARNING; 
     create schema if not exists lup;

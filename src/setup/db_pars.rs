@@ -8,7 +8,7 @@ use sqlx::ConnectOptions;
 
 pub async fn get_db_pool() -> Result<PgPool, AppError> {
 
-    // Use the static DB_PARS objecu to get the connection string
+    // Use the static DB_PARS object to get the connection string
     // Use the string to set up a connection options object and change
     // the time threshold for warnings. Set up a DB pool option and
     // connect using the connection options object.

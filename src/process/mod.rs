@@ -8,7 +8,7 @@ use crate::setup::InitParams;
 use crate::sql::create_ppr_tables;
 use crate::sql::transfer_to_ppr::*;
 use crate::sql::process_num_data::*;
-use sqlx::{postgres::PgQueryResult, Pool, Postgres};
+use sqlx::{postgres::PgQueryResult, Pool, Postgres, AssertSqlSafe};
 use log::info;
 use crate::err::AppError;
 
@@ -196,7 +196,8 @@ async fn delete_withdrawn(table_name: &str, pool: &Pool<Postgres>) -> Result<PgQ
 
 
 async fn execute_sql(sql: &str, pool: &Pool<Postgres>) -> Result<PgQueryResult, AppError> {
-    sqlx::query(sql).execute(pool)
+    sqlx::query(AssertSqlSafe(sql))
+        .execute(pool)
         .await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))
 }

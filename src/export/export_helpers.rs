@@ -1,4 +1,4 @@
-use sqlx::{Pool, Postgres};
+use sqlx::{Pool, Postgres, AssertSqlSafe};
 use crate::AppError;
 use std::fs::OpenOptions;
 use std::io::prelude::*;
@@ -120,7 +120,7 @@ pub async fn get_attrib_table(att_name: &str, header_type: &str,
             from smm.attributes_summary
             where vcode = '{vcode}' and inc_wd = {inc_withdrawn} and att_name = '{att_name}' 
             order by cat_id; "#);
-    let rows: Vec<TypeRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<TypeRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql))?;
 
     let mut rt_numbercat: i32 = 0;   // rt = running total
@@ -150,7 +150,7 @@ pub async fn get_distrib_table(count_name: &str, header_type: &str, vcode: &Stri
     let sql = format!(r#"select count, num_of_orgs, pc_of_orgs from smm.count_distributions
             where vcode = '{vcode}' and inc_wd = {inc_withdrawn} and count_name = '{count_name}' 
             order by count;"#);
-    let rows: Vec<DistribRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<DistribRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql))?;
 
     let mut rt_numberorgs: i32 = 0;
@@ -176,7 +176,7 @@ pub async fn get_ranked_distrib_table(dist_name: &str, vcode: &String, inc_withd
     let sql = format!(r#"SELECT entity, number, pc_of_entities, pc_of_base_set from smm.ranked_distributions 
             where vcode = '{vcode}' and inc_wd = {inc_withdrawn} and dist_name = '{dist_name}' 
             order by rank; "#);
-    let lang_rows: Vec<RankedRow> = sqlx::query_as(&sql).fetch_all(pool).await
+    let lang_rows: Vec<RankedRow> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
             .map_err(|e| AppError::SqlxError(e, sql))?;
 
     let mut tbl_text = "".to_string();
@@ -200,7 +200,7 @@ pub async fn get_org_type_and_lang_code_table(vcode: &String, inc_withdrawn: boo
     let sql = format!(r#"select org_type, name_type, names_num, names_wolc, names_wolc_pc 
                 from smm.org_type_and_lang_code where vcode = '{vcode}' and inc_wd = {inc_withdrawn} 
                 order by name_type_id, org_type_id;"#);
-    let rows: Vec<OrgAndLangCode> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<OrgAndLangCode> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     
     let mut tbl_text = format!("\n\n
@@ -228,7 +228,7 @@ pub async fn get_org_type_and_relationship_table(vcode: &String, inc_withdrawn: 
             from smm.org_type_and_relationships 
             where vcode = '{vcode}' and inc_wd = {inc_withdrawn} 
             order by rel_type_id, org_type_id;"#);
-    let rows: Vec<OrgAndRel> = sqlx::query_as(&sql).fetch_all(pool).await
+    let rows: Vec<OrgAndRel> = sqlx::query_as(AssertSqlSafe(sql.clone())).fetch_all(pool).await
         .map_err(|e| AppError::SqlxError(e, sql))?;                               
     
     let mut tbl_text = format!("\n
@@ -303,7 +303,7 @@ pub async fn set_up_country_grid(pool: &Pool<Postgres>) -> Result<(), AppError> 
                 create table smm.countries_grid (vcode  varchar, vdate  date, vdays  int, "#;
     let sql = format!("{} {});", start_sql, mid_string);
 
-    sqlx::raw_sql(&sql).execute(pool)
+    sqlx::raw_sql(AssertSqlSafe(sql.clone())).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql))?;
 
     // Add a row to the countries_grid table for each version
@@ -312,7 +312,7 @@ pub async fn set_up_country_grid(pool: &Pool<Postgres>) -> Result<(), AppError> 
                        select vcode, vdate, vdays from smm.version_summaries
                        where vcode <> 'v1.57'
                        order by vdays"#;
-    sqlx::raw_sql(&sql).execute(pool)
+    sqlx::raw_sql(AssertSqlSafe(sql)).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     // Fill in the grid values
@@ -320,7 +320,7 @@ pub async fn set_up_country_grid(pool: &Pool<Postgres>) -> Result<(), AppError> 
     // Construct the sql for each country to update the grid
     
     let sql = r#"select cname, colname from smm.temp_clist"#;
-    let cpars: Vec<CPars> = sqlx::query_as(&sql).fetch_all(pool)
+    let cpars: Vec<CPars> = sqlx::query_as(AssertSqlSafe(sql)).fetch_all(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
 
     for cp in cpars {
@@ -331,7 +331,7 @@ pub async fn set_up_country_grid(pool: &Pool<Postgres>) -> Result<(), AppError> 
             where cg.vcode = rd.vcode
             and rd.entity = '{}'"#, cp.colname, cp.cname);
 
-        sqlx::raw_sql(&sql).execute(pool)
+        sqlx::raw_sql(AssertSqlSafe(sql.clone())).execute(pool)
         .await.map_err(|e| AppError::SqlxError(e, sql.to_string()))?;
     }
 
