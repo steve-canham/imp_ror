@@ -18,7 +18,7 @@ pub async fn create_lang_names (pool: &Pool<Postgres>) -> Result<(), AppError> {
     Ok(())
 }
 
-async fn combine_lang_codes (pool: &Pool<Postgres>) -> Result<(), AppError> {
+pub async fn combine_lang_codes (pool: &Pool<Postgres>) -> Result<(), AppError> {
 
     let sql = r#"update rec.names rn
         set lang = case 

@@ -60,6 +60,10 @@ pub async fn process_data(params: &InitParams, pool : &Pool<Postgres>) -> Result
             info!("{r} pairs of double quotes changed to user preference ({})", params.double_quotes);
         }
     }
+    else {
+        // use existing language codes
+        check_langs::combine_lang_codes(pool).await?;
+    }
 
     if params.flags.simplify_comms {
         // call to main routine for simplifying names of companies to go here
