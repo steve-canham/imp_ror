@@ -363,7 +363,7 @@ fn obtain_name_type(name: &str, t1: &str, t2: &str) -> (String, String) {
 }
 
 
-pub struct NonRequiredDataVecs {
+pub struct OptionalDataVecs {
     pub link_db_ids: Vec<String>,
     pub link_types: Vec<String>,
     pub links: Vec<String>,
@@ -383,9 +383,9 @@ pub struct NonRequiredDataVecs {
 
 }
 
-impl NonRequiredDataVecs{
+impl OptionalDataVecs{
     pub fn new(vsize: usize) -> Self {
-        NonRequiredDataVecs { 
+        OptionalDataVecs { 
             link_db_ids: Vec::with_capacity(vsize),
             link_types: Vec::with_capacity(vsize),
             links: Vec::with_capacity(vsize),
@@ -406,7 +406,7 @@ impl NonRequiredDataVecs{
         }
     }
 
-    pub fn add_non_required_data(&mut self, r: &RorRecord, db_id: &String) 
+    pub fn add_optional_data(&mut self, r: &RorRecord, db_id: &String) 
     {
         // Relationships.
 

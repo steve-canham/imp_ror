@@ -88,7 +88,7 @@ pub struct PprLocation {
     pub csubdiv_code: Option<String>,
     pub csubdiv_name: Option<String>,
 }
-
+/* 
 #[derive(Debug, Clone, FromRow, PartialEq)]
 pub struct PprName {
     pub value: String,
@@ -97,3 +97,4 @@ pub struct PprName {
     pub lang_code: Option<String>,
     pub script_code: Option<String>,
 }
+*/

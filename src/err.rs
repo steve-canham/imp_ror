@@ -21,9 +21,6 @@ pub enum AppError {
     #[error("The parameters provided are inconsistent or incompatible")]
     InconsistentProgramParameter(String),
 
-   // #[error("The version specified does not match the version currently strored")]
-   // IncompatibleVersions(String, String),
-
     #[error("The version specified does not yet exist in the summary tables")]
     MissingVersion(String),
 
@@ -68,63 +65,58 @@ pub enum AppError {
 pub fn report_error(e: AppError) -> () {
 
     match e {
-        AppError::ConfigurationError(p, d) => print_error (p, d, "CONFIGURATION ERROR"),
+        AppError::ConfigurationError(p, d) => print_error (&p, &d, "CONFIGURATION ERROR"),
 
-        AppError::ClapError(e) => print_error ("Error occureed when parsing CLI argumants".to_string(), 
-                    e.to_string(), "CLAP ERROR"),
+        AppError::ClapError(e) => print_error ("Error occureed when parsing CLI argumants", 
+                    &e.to_string(), "CLAP ERROR"),
 
-        AppError::MissingDBParameters() => print_error ("Unable to obtain database parameters.".to_string(),
-                    "Attempting to read OnceLock<DB_PARS>".to_string(), "DB PARAMETERS ERROR"),            
+        AppError::MissingDBParameters() => print_error ("Unable to obtain database parameters.",
+                    "Attempting to read OnceLock<DB_PARS>", "DB PARAMETERS ERROR"),            
 
         AppError::MissingProgramParameter(p) =>  print_error (
-                  "A required parameter is neither in the config file nor the command line arguments".to_string(), 
-                  format!("Parameter is: {}", p), "MISSING PARAMETER"),
+                  "A required parameter is neither in the config file nor the command line arguments", 
+                  &format!("Parameter is: {p}"), "MISSING PARAMETER"),
 
         AppError::InconsistentProgramParameter(s)  =>  print_error (
-                 "The parameters provided are inconsistent or incompatible".to_string(), 
-                 s, "INCONSISTENT PARAMETERS"),
-
-      //  AppError::IncompatibleVersions(v_requested, v_stored)  =>  print_error (
-       //             format!("The version specified ('{}'), does not match the data stored in the src schema ('{}').", v_requested, v_stored),
-       //              " Run -a with the specified version, to re-import the data and allow its processing and summarising.".to_string(), 
-     //               " INCOMPATIBLE VERSIONS"),
+                 "The parameters provided are inconsistent or incompatible", 
+                 &s, "INCONSISTENT PARAMETERS"),
 
         AppError::MissingVersion(v_requested)  =>  print_error (
-                        format!("Data for the version specified ('{}') does not yet exist in the summary tables.", v_requested),
-                        " Run -a with the specified version, to import the data and allow its processing and summarising.".to_string(), 
+                        &format!("Data for the version specified ('{v_requested}') does not yet exist in the summary tables."),
+                        " Run -a with the specified version, to import the data and allow its processing and summarising.", 
                         " MISSING VERSION"),
 
-        AppError::LogSetupError(p, d) => print_error (p, d, "LOG SETUP ERROR"),
+        AppError::LogSetupError(p, d) => print_error (&p, &d, "LOG SETUP ERROR"),
 
-        AppError::IoReadErrorWithPath(e, p) => print_error (e.to_string(), 
-                  "Path was: ".to_string() + p.to_str().unwrap(), "FILE READING PROBLEM"),
+        AppError::IoReadErrorWithPath(e, p) => print_error (&e.to_string(), 
+                  &format!("Path was: {}", p.display()), "FILE READING PROBLEM"),
         
-        AppError::IoWriteErrorWithPath(e, p) => print_error (e.to_string(), 
-                  "Path was: ".to_string() + p.to_str().unwrap(), "FILE WRITING PROBLEM"),
+        AppError::IoWriteErrorWithPath(e, p) => print_error (&e.to_string(), 
+                  &format!("Path was: {}", p.display()), "FILE WRITING PROBLEM"),
 
-        AppError::NonUTF8PathError(e) => print_simple_error (e.as_os_str().to_string_lossy().to_string(), "NON UTF8 IN PATH ERROR"),
+        AppError::NonUTF8PathError(e) => print_simple_error (&format!("Error listed as: {}", e.display()), 
+                  "NON UTF8 IN PATH ERROR"),
 
-        AppError::FileSystemError(p, d) => print_error (p, d, "FILE SYSTEM PROBLEM"),
+        AppError::FileSystemError(p, d) => print_error (&p, &d, "FILE SYSTEM PROBLEM"),
         
-        AppError::SerdeError(e) => print_error ("Error occureed when parsing JSON file".to_string(), 
-                    e.to_string(), "SERDE JSON ERROR"),
+        AppError::SerdeError(e) => print_error ("Error occureed when parsing JSON file", 
+                    &e.to_string(), "SERDE JSON ERROR"),
         
-        AppError::DBPoolError(d, e) => print_error(d, e.to_string(), "DB POOL ERROR"),
+        AppError::DBPoolError(d, e) => print_error(&d, &e.to_string(), "DB POOL ERROR"),
   
-        AppError::SqlxError(e, s) => print_error (e.to_string(), 
-                        format!("SQL was: {}", s),  "SQLX ERROR"),
+        AppError::SqlxError(e, s) => print_error (&e.to_string(), 
+                        &format!("SQL was: {s}"),  "SQLX ERROR"),
 
-        AppError::RegexError(e, d) => print_error(e.to_string(), d, "REGEX ISSUE"),
+        AppError::RegexError(e, d) => print_error(&e.to_string(), &d, "REGEX ISSUE"),
    
-        AppError::UserInputError(e) => print_simple_error (e.to_string(), "USER INPUT ERROR"),
+        AppError::UserInputError(e) => print_simple_error (&e.to_string(), "USER INPUT ERROR"),
     
-        AppError::CsvError(e) => print_simple_error (e.to_string(), "CSV ERROR"),
-        
+        AppError::CsvError(e) => print_simple_error (&e.to_string(), "CSV ERROR"),
     }
 }
 
 
-fn print_error(description: String, details: String, header: &str) {
+fn print_error(description: &str, details: &str, header: &str) {
     let star_num = 100;
     let hdr_line = get_header_line (star_num, &header);
     let starred_line = str::repeat("*", star_num);
@@ -132,7 +124,7 @@ fn print_error(description: String, details: String, header: &str) {
     output_error(err_output);
 }
 
-fn print_simple_error(msg: String, header: &str) {
+fn print_simple_error(msg: &str, header: &str) {
     let star_num = 100;
     let hdr_line = get_header_line (star_num, &header);
     let starred_line = str::repeat("*", star_num);

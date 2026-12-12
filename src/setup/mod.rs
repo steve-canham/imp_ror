@@ -60,7 +60,7 @@ pub fn get_config_file_args(f: Flags)-> Result<Config, AppError> {
             _ => create_config_file(&config_path)?,          // No matching or not accessible file
         }
     }
-    else {     // In great majority of cases simply read the config file.
+    else {     // In great majority of cases simply read the existing config file.
         fs::read_to_string(&config_path)
             .map_err(|e| AppError::IoReadErrorWithPath(e, config_path.to_owned()))?
     };
@@ -212,6 +212,10 @@ fn obtain_config_file_path() -> Result<PathBuf, AppError> {
      }   
      else {
          println!("Odd! - Unable to identify an OS-specific location for the configuration file");
+
+         // can occur in some containerised environments...
+         // ?? provide option of creating a folder / location nexct to .exe ?
+         
          Err(AppError::ConfigurationError(
              "No folder for config file found".to_string(), 
              "Fatal error - unable to proceed".to_string()))

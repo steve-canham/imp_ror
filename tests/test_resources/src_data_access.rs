@@ -1,21 +1,21 @@
-use sqlx::{Postgres, Pool};
+use sqlx::{Postgres, Pool, AssertSqlSafe};
 
 use super::src_record_structs::{SrcCoreData, SrcRelationship, SrcExternalId, 
                             SrcName, SrcLocation, SrcLink, SrcType, SrcAdminData};
 
 pub async fn fetch_src_record_num (table_name: &str, pool: &Pool<Postgres>) -> i64 {
-    let sql = "SELECT COUNT(*) FROM src.".to_owned() + table_name;
-    sqlx::query_scalar(&sql).fetch_one(pool).await.unwrap()
+    let sql = format!("SELECT COUNT(*) FROM src.{table_name}");
+    sqlx::query_scalar(AssertSqlSafe(sql)).fetch_one(pool).await.unwrap()
 }
 
 pub async fn fetch_src_first_record_id (pool: &Pool<Postgres>) -> String {
-    let sql = "SELECT id FROM src.core_data order by id LIMIT 1;".to_owned();
-    sqlx::query_scalar(&sql).fetch_one(pool).await.unwrap()
+    let sql = "SELECT id FROM src.core_data order by id LIMIT 1;";
+    sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
 }
 
 pub async fn fetch_src_last_record_id (pool: &Pool<Postgres>) -> String {
-    let sql = "SELECT id FROM src.core_data order by id desc LIMIT 1;".to_owned();
-    sqlx::query_scalar(&sql).fetch_one(pool).await.unwrap()
+    let sql = "SELECT id FROM src.core_data order by id desc LIMIT 1;";
+    sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
 }
 
 pub async fn fetch_src_core_data_record (id: &str, pool: &Pool<Postgres>) -> SrcCoreData {
